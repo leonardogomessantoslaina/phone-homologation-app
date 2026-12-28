@@ -67,34 +67,71 @@ class HardwareDiagnosticsEngine(private val context: Context) {
 
     fun runAllAutomatedChecks(): List<TestResult> {
         val results = mutableListOf<TestResult>()
-        results += checkDisplay()
-        results += checkCameras()
-        results += checkAudioAndHaptics()
-        results += checkSensors()
-        results += checkBiometrics()
-        results += checkBattery()
-        results += checkMemoryAndStorage()
+        results += safeRun("hw_display_specs", "Especificações do Display & Hz", TestDomain.DISPLAY) { checkDisplay() }
+        results += safeRun("hw_camera_inventory", "Inventário Camera2 API & Lentes", TestDomain.CAMERA) { checkCameras() }
+        results += safeRun("hw_audio_pipeline", "Áudio & Háptico", TestDomain.AUDIO_HAPTIC) { checkAudioAndHaptics() }
+        results += safeRun("hw_sensors_inventory", "Inventário de Sensores", TestDomain.SENSORS) { checkSensors() }
+        results += safeRun("hw_biometric_class", "Biometria", TestDomain.SENSORS) { checkBiometrics() }
+        results += safeRun("hw_battery_health", "Bateria & Temperatura", TestDomain.BATTERY_THERMAL) { checkBattery() }
+        results += safeRun("hw_ram_storage", "RAM & Armazenamento", TestDomain.PERFORMANCE) { checkMemoryAndStorage() }
         return results
     }
 
-    private fun checkDisplay(): List<TestResult> {
-        val wm = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
-        val dm = DisplayMetrics()
-        @Suppress("DEPRECATION")
-        val display: Display? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            context.display ?: wm.defaultDisplay
-        } else {
-            wm.defaultDisplay
+    private fun safeRun(
+        fallbackId: String,
+        fallbackName: String,
+        domain: TestDomain,
+        block: () -> List<TestResult>
+    ): List<TestResult> {
+        return try {
+            block()
+        } catch (t: Throwable) {
+            listOf(
+                TestResult(
+                    id = fallbackId,
+                    name = fallbackName,
+                    domain = domain,
+                    mode = TestExecutionMode.AUTO,
+                    status = TestStatus.WARN,
+                    value = "Leitura indisponível neste dispositivo",
+                    details = t.message ?: t::class.java.simpleName
+                )
+            )
         }
-        @Suppress("DEPRECATION")
-        display?.getRealMetrics(dm)
+    }
 
+    private fun checkDisplay(): List<TestResult> {
+        val displayManager = context.getSystemService(Context.DISPLAY_SERVICE) as? android.hardware.display.DisplayManager
+        val display: Display? = displayManager?.getDisplay(Display.DEFAULT_DISPLAY)
+        val resMetrics = context.resources.displayMetrics
+        val dm = DisplayMetrics()
+        if (display != null) {
+            @Suppress("DEPRECATION")
+            display.getRealMetrics(dm)
+        } else {
+            dm.setTo(resMetrics)
+        }
+
+        val widthPx = if (dm.widthPixels > 0) dm.widthPixels else resMetrics.widthPixels
+        val heightPx = if (dm.heightPixels > 0) dm.heightPixels else resMetrics.heightPixels
+        val densityDpi = if (dm.densityDpi > 0) dm.densityDpi else resMetrics.densityDpi
         val refreshRate = display?.refreshRate ?: 60f
-        val supportedRates = display?.supportedModes?.map { it.refreshRate.toInt() }?.distinct()?.sorted() ?: listOf(60)
-        val hdrTypes = display?.hdrCapabilities?.supportedHdrTypes?.size ?: 0
-        val wideColor = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            display?.isWideColorGamut == true
-        } else false
+        val supportedRates = try {
+            display?.supportedModes?.map { it.refreshRate.toInt() }?.distinct()?.sorted() ?: listOf(60)
+        } catch (_: Throwable) {
+            listOf(refreshRate.toInt())
+        }
+        val hdrTypes = try {
+            @Suppress("DEPRECATION")
+            display?.hdrCapabilities?.supportedHdrTypes?.size ?: 0
+        } catch (_: Throwable) {
+            0
+        }
+        val wideColor = try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) display?.isWideColorGamut == true else false
+        } catch (_: Throwable) {
+            false
+        }
 
         return listOf(
             TestResult(
@@ -102,9 +139,9 @@ class HardwareDiagnosticsEngine(private val context: Context) {
                 name = "Especificações do Display & Hz",
                 domain = TestDomain.DISPLAY,
                 mode = TestExecutionMode.AUTO,
-                status = if (dm.widthPixels > 0 && dm.heightPixels > 0) TestStatus.PASS else TestStatus.FAIL,
-                value = "${dm.widthPixels}x${dm.heightPixels} @ ${String.format(Locale.US, "%.0f", refreshRate)}Hz",
-                details = "DPI: ${dm.densityDpi} | Taxas: ${supportedRates.joinToString("/")}Hz | HDR modos: $hdrTypes | Wide Color: $wideColor",
+                status = if (widthPx > 0 && heightPx > 0) TestStatus.PASS else TestStatus.FAIL,
+                value = "${widthPx}x${heightPx} @ ${String.format(Locale.US, "%.0f", refreshRate)}Hz",
+                details = "DPI: $densityDpi | Taxas: ${supportedRates.joinToString("/")}Hz | HDR modos: $hdrTypes | Wide Color: $wideColor",
                 criticalForProfiles = setOf(HomologationProfile.TRADE_IN, HomologationProfile.ENGINEERING)
             )
         )

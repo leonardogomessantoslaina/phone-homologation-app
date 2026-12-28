@@ -36,21 +36,27 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        val perms = mutableListOf(
-            Manifest.permission.ACCESS_FINE_LOCATION,
-            Manifest.permission.READ_PHONE_STATE,
-            Manifest.permission.CAMERA,
-            Manifest.permission.RECORD_AUDIO
-        )
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            perms += Manifest.permission.BLUETOOTH_CONNECT
-        }
-        permissionLauncher.launch(perms.toTypedArray())
-
         setContent {
             HomologCertTheme {
                 val uiState by viewModel.state.collectAsState()
                 var currentTab by remember { mutableIntStateOf(0) }
+
+                LaunchedEffect(Unit) {
+                    try {
+                        val perms = mutableListOf(
+                            Manifest.permission.ACCESS_FINE_LOCATION,
+                            Manifest.permission.READ_PHONE_STATE,
+                            Manifest.permission.CAMERA,
+                            Manifest.permission.RECORD_AUDIO
+                        )
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                            perms += Manifest.permission.BLUETOOTH_CONNECT
+                        }
+                        permissionLauncher.launch(perms.toTypedArray())
+                    } catch (_: Throwable) {
+                        viewModel.runAllAutomatedDiagnostics()
+                    }
+                }
 
                 val tabs = listOf(
                     "Início" to Icons.Default.Dashboard,

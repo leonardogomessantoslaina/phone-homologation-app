@@ -136,24 +136,33 @@ class HomologationViewModel(application: Application) : AndroidViewModel(applica
 
     fun runAllAutomatedDiagnostics() {
         viewModelScope.launch(Dispatchers.Default) {
-            _state.update { it.copy(isRunningAuto = true, statusMessage = "Executando diagnósticos automáticos, RF e Segurança...") }
-            val profile = _state.value.selectedProfile
-            val snap = hwEngine.collectDeviceSnapshot(_state.value.imeiInput, _state.value.anatelCodeInput)
-            val hwResults = hwEngine.runAllAutomatedChecks()
-            val rfResults = rfEngine.runAllConnectivityChecks()
-            val secResults = secEngine.runSecurityAudit(profile)
-            val allAuto = hwResults + rfResults + secResults
+            try {
+                _state.update { it.copy(isRunningAuto = true, statusMessage = "Executando diagnósticos automáticos, RF e Segurança...") }
+                val profile = _state.value.selectedProfile
+                val snap = hwEngine.collectDeviceSnapshot(_state.value.imeiInput, _state.value.anatelCodeInput)
+                val hwResults = hwEngine.runAllAutomatedChecks()
+                val rfResults = rfEngine.runAllConnectivityChecks()
+                val secResults = secEngine.runSecurityAudit(profile)
+                val allAuto = hwResults + rfResults + secResults
 
-            _state.update { current ->
-                val merged = mergeResults(
-                    current.copy(
-                        deviceSnapshot = snap,
+                _state.update { current ->
+                    val merged = mergeResults(
+                        current.copy(
+                            deviceSnapshot = snap,
+                            isRunningAuto = false,
+                            statusMessage = "Diagnóstico automático concluído (${allAuto.size} verificações)."
+                        ),
+                        allAuto
+                    )
+                    recalculate(merged)
+                }
+            } catch (t: Throwable) {
+                _state.update {
+                    it.copy(
                         isRunningAuto = false,
-                        statusMessage = "Diagnóstico automático concluído (${allAuto.size} verificações)."
-                    ),
-                    allAuto
-                )
-                recalculate(merged)
+                        statusMessage = "Aviso durante diagnóstico: ${t.message ?: t::class.java.simpleName}"
+                    )
+                }
             }
         }
     }

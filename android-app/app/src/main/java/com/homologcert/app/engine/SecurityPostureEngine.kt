@@ -25,19 +25,35 @@ class SecurityPostureEngine(private val context: Context) {
 
     fun runSecurityAudit(profile: HomologationProfile): List<TestResult> {
         return listOf(
-            checkRootAndMagisk(),
-            checkHookingAndFrida(),
-            checkBootloaderAndVerifiedBoot(),
-            checkSelinux(),
-            checkDeviceEncryption(),
-            checkSecurityPatchFreshness(profile),
-            checkDebugAndDevOptions(),
-            checkUserCaCertificates(),
-            checkHardwareKeystoreAndStrongBox(),
-            checkWidevineDrm(),
-            checkLockScreen(),
-            checkSideloadedAppsAudit()
+            safeCheck("sec_root_magisk", "Detecção de Root / Magisk / KernelSU") { checkRootAndMagisk() },
+            safeCheck("sec_hooking_frida", "Anti-Tampering (Frida / Xposed / LSPosed)") { checkHookingAndFrida() },
+            safeCheck("sec_bootloader_vb", "Bootloader & Android Verified Boot") { checkBootloaderAndVerifiedBoot() },
+            safeCheck("sec_selinux", "Estado do SELinux") { checkSelinux() },
+            safeCheck("sec_encryption", "Criptografia de Armazenamento (FBE)") { checkDeviceEncryption() },
+            safeCheck("sec_patch_level", "Nível de Patch de Segurança Android") { checkSecurityPatchFreshness(profile) },
+            safeCheck("sec_adb_dev_options", "Depuração USB (ADB) & Opções de Desenvolvedor") { checkDebugAndDevOptions() },
+            safeCheck("sec_user_ca_certs", "Certificados CA de Usuário (Risco MITM)") { checkUserCaCertificates() },
+            safeCheck("sec_hardware_keystore", "Hardware Keystore / StrongBox (TEE/SE)") { checkHardwareKeystoreAndStrongBox() },
+            safeCheck("sec_widevine_drm", "Widevine DRM (Nível de Segurança)") { checkWidevineDrm() },
+            safeCheck("sec_lockscreen", "Bloqueio de Tela Seguro") { checkLockScreen() },
+            safeCheck("sec_sideload_audit", "Auditoria de Apps Instalados") { checkSideloadedAppsAudit() }
         )
+    }
+
+    private fun safeCheck(id: String, name: String, block: () -> TestResult): TestResult {
+        return try {
+            block()
+        } catch (t: Throwable) {
+            TestResult(
+                id = id,
+                name = name,
+                domain = TestDomain.SECURITY,
+                mode = TestExecutionMode.AUTO,
+                status = TestStatus.WARN,
+                value = "Não foi possível auditar neste aparelho",
+                details = t.message ?: t::class.java.simpleName
+            )
+        }
     }
 
     private fun getSystemProperty(prop: String): String {

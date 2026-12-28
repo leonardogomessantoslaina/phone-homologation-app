@@ -24,17 +24,34 @@ import com.homologcert.app.model.TestStatus
 class ConnectivityRfEngine(private val context: Context) {
 
     fun runAllConnectivityChecks(): List<TestResult> {
-        val results = mutableListOf<TestResult>()
-        results += checkCellularRf()
-        results += checkWifi()
-        results += checkBluetooth()
-        results += checkNfcAndUwb()
-        results += checkGnss()
-        return results
+        return listOf(
+            safeCheck("rf_cellular_modem", "Modem Celular, SIM/eSIM & RF (4G/5G)") { checkCellularRf() },
+            safeCheck("rf_wifi", "Wi-Fi (2.4 / 5 / 6 GHz) & Link") { checkWifi() },
+            safeCheck("rf_bluetooth", "Bluetooth & BLE") { checkBluetooth() },
+            safeCheck("rf_nfc_uwb", "NFC (Pagamentos HCE) & UWB") { checkNfcAndUwb() },
+            safeCheck("rf_gnss", "GNSS (GPS / GLONASS / Galileo)") { checkGnss() }
+        )
+    }
+
+    private fun safeCheck(id: String, name: String, block: () -> TestResult): TestResult {
+        return try {
+            block()
+        } catch (t: Throwable) {
+            TestResult(
+                id = id,
+                name = name,
+                domain = TestDomain.CONNECTIVITY_RF,
+                mode = TestExecutionMode.AUTO,
+                status = TestStatus.WARN,
+                value = "Indisponível ou permissão restrita",
+                details = t.message ?: t::class.java.simpleName
+            )
+        }
     }
 
     private fun checkCellularRf(): TestResult {
-        val tm = context.getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager
+        val tm = context.getSystemService(Context.TELEPHONY_SERVICE) as? TelephonyManager
+            ?: return TestResult("rf_cellular_modem", "Modem Celular", TestDomain.CONNECTIVITY_RF, TestExecutionMode.AUTO, TestStatus.NOT_SUPPORTED, "Sem telefonia")
         val pm = context.packageManager
         val hasEuicc = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             pm.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_EUICC)
@@ -47,7 +64,7 @@ class ConnectivityRfEngine(private val context: Context) {
             TelephonyManager.SIM_STATE_NETWORK_LOCKED -> "Bloqueado Operadora (SIM Lock)"
             else -> "Indefinido (${tm.simState})"
         }
-        val operator = tm.networkOperatorName.ifBlank { "Sem rede" }
+        val operator = (tm.networkOperatorName ?: "").ifBlank { "Sem rede" }
         val slots = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) tm.activeModemCount else 1
 
         var netTypeLabel = "N/D"

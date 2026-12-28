@@ -1,0 +1,46 @@
+[
+  {
+    "id": "trade_in",
+    "title": "Trade-in / Recommerce",
+    "subtitle": "Triagem de hardware, bateria, estética/grading, IMEI e originalidade",
+    "minBatteryHealthPct": 80,
+    "minThermalStabilityPct": 65,
+    "requireWidevineL1": false,
+    "requireLockedBootloader": true,
+    "requireNoRoot": true,
+    "maxPatchAgeDays": 730
+  },
+  {
+    "id": "corporate",
+    "title": "Frota Corporativa / TI",
+    "subtitle": "Integridade do OS, patch de segurança, criptografia, biometria e MDM",
+    "minBatteryHealthPct": 85,
+    "minThermalStabilityPct": 70,
+    "requireWidevineL1": false,
+    "requireLockedBootloader": true,
+    "requireNoRoot": true,
+    "maxPatchAgeDays": 180
+  },
+  {
+    "id": "engineering",
+    "title": "Engenharia / QA / Operadoras",
+    "subtitle": "Benchmarks CPU/GPU/IA, throttling térmico, 5G/LTE/RF, DRM e Camera2",
+    "minBatteryHealthPct": 85,
+    "minThermalStabilityPct": 75,
+    "requireWidevineL1": true,
+    "requireLockedBootloader": false,
+    "requireNoRoot": false,
+    "maxPatchAgeDays": 365
+  },
+  {
+    "id": "infosec",
+    "title": "Segurança da Informação",
+    "subtitle": "Auditoria OWASP MASVS: Root/Frida, Bootloader, SELinux, CAs, Keystore e Apps",
+    "minBatteryHealthPct": 70,
+    "minThermalStabilityPct": 60,
+    "requireWidevineL1": true,
+    "requireLockedBootloader": true,
+    "requireNoRoot": true,
+    "maxPatchAgeDays": 90
+  }
+]

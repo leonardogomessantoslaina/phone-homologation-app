@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HomologCert — Painel de Homologação & Estação ADB</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo-dot"></span>
+      <div>
+        <h1>HomologCert <span class="badge-pro">ENTERPRISE</span></h1>
+        <p>Central de Laudos, Estação ADB USB, Validação IMEI/Anatel & Segurança da Informação</p>
+      </div>
+    </div>
+    <nav class="tabs">
+      <button class="tab-btn active" data-tab="reports">Laudos</button>
+      <button class="tab-btn" data-tab="adb">Estação ADB (USB)</button>
+      <button class="tab-btn" data-tab="imei">IMEI & Anatel</button>
+      <button class="tab-btn" data-tab="profiles">Perfis & Regras</button>
+    </nav>
+  </header>
+
+  <main class="container">
+    <!-- TAB 1: LAUDOS -->
+    <section id="tab-reports" class="tab-panel active">
+      <div class="kpi-grid" id="kpi-grid"></div>
+      <div class="toolbar">
+        <input id="search-input" type="text" placeholder="Filtrar por modelo, ID, IMEI ou operador..." />
+        <select id="profile-filter">
+          <option value="">Todos os perfis</option>
+          <option value="trade_in">Trade-in / Recommerce</option>
+          <option value="corporate">Frota Corporativa / TI</option>
+          <option value="engineering">Engenharia / QA / Operadoras</option>
+          <option value="infosec">Segurança da Informação</option>
+        </select>
+        <button id="refresh-reports" class="btn-primary">Atualizar</button>
+      </div>
+      <div class="card">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Dispositivo</th>
+              <th>Perfil</th>
+              <th>Score</th>
+              <th>InfoSec</th>
+              <th>Grade</th>
+              <th>Veredito</th>
+              <th>Ações</th>
+            </tr>
+          </thead>
+          <tbody id="reports-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TAB 2: ESTAÇÃO ADB -->
+    <section id="tab-adb" class="tab-panel">
+      <div class="card">
+        <div class="section-header">
+          <div>
+            <h2>Estação USB / ADB Multi-Dispositivo</h2>
+            <p class="muted">Conecte aparelhos Android com Depuração USB ativa para inspecionar telemetria profunda, instalar o APK e iniciar a homologação.</p>
+          </div>
+          <button id="scan-adb-btn" class="btn-primary">Escanear USB (ADB)</button>
+        </div>
+        <div id="adb-status" class="status-banner">Clique em "Escanear USB (ADB)" para listar dispositivos conectados.</div>
+        <div id="adb-devices-list" class="device-grid"></div>
+        <pre id="adb-output" class="code-box hidden"></pre>
+      </div>
+    </section>
+
+    <!-- TAB 3: IMEI & ANATEL -->
+    <section id="tab-imei" class="tab-panel">
+      <div class="card">
+        <h2>Validador de IMEI (Luhn / TAC) & Código Anatel (SCH)</h2>
+        <p class="muted">Verifique integridade matemática do IMEI (15 dígitos), formato do código de homologação Anatel e acesse rapidamente os portais oficiais.</p>
+        <div class="form-row">
+          <input id="imei-field" type="text" placeholder="IMEI (15 dígitos, ex: 356938035643809)" />
+          <input id="anatel-field" type="text" placeholder="Código Anatel (ex: 08421-25-00953)" />
+          <button id="validate-imei-btn" class="btn-primary">Validar</button>
+        </div>
+        <div id="imei-result" class="result-box hidden"></div>
+      </div>
+    </section>
+
+    <!-- TAB 4: PERFIS -->
+    <section id="tab-profiles" class="tab-panel">
+      <div class="profiles-grid" id="profiles-grid"></div>
+    </section>
+  </main>
+
+  <!-- MODAL DETALHE DO LAUDO -->
+  <dialog id="report-modal" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 id="modal-title">Laudo Técnico</h2>
+        <div class="modal-actions">
+          <button id="print-report-btn" class="btn-secondary">Imprimir / Salvar PDF</button>
+          <button id="close-modal-btn" class="btn-danger">Fechar</button>
+        </div>
+      </div>
+      <div id="modal-body"></div>
+    </div>
+  </dialog>
+
+  <script src="/app.js"></script>
+</body>
+</html>

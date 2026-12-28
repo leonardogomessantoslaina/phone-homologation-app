@@ -1,0 +1,19 @@
+# Android / Gradle
+.gradle/
+**/build/
+local.properties
+*.apk
+*.aab
+*.keystore
+*.jks
+.idea/
+*.iml
+
+# Node / Web Agent
+web-agent/node_modules/
+web-agent/data/reports.json
+
+# OS / Misc
+.DS_Store
+*.log
+.env

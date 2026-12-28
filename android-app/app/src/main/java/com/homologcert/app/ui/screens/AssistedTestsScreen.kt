@@ -139,20 +139,35 @@ fun AssistedTestsScreen(
             )
         }
 
-        // 3. Áudio Estéreo
+        // 3. Áudio Estéreo + Loopback Acústico (dBFS / SNR)
         item {
+            var audioLoopStatus by remember { mutableStateOf("Emite tom calibrado e mede captação real do microfone (dBFS / SNR).") }
+            var runningAudio by remember { mutableStateOf(false) }
+            val audioEngine = remember(context) { com.homologcert.app.engine.AudioLoopbackEngine(context) }
+
             AssistedPassFailCard(
-                title = "3. Áudio: Alto-falantes Estéreo & Microfones",
-                description = "Emite tom calibrado (DTMF) para verificar clareza e ausência de chiado/distorção.",
-                actionLabel = "Emitir Tom de Teste",
+                title = "3. Áudio: Alto-falantes Estéreo & Microfone (Loopback dB/SNR)",
+                description = audioLoopStatus,
+                actionLabel = if (runningAudio) "Medindo Loopback Acústico..." else "Executar Loopback Automático (Alto-falante → Mic)",
                 onAction = {
-                    try {
-                        val tg = ToneGenerator(AudioManager.STREAM_MUSIC, 90)
-                        tg.startTone(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 900)
-                    } catch (_: Exception) {}
+                    if (!runningAudio) {
+                        runningAudio = true
+                        audioLoopStatus = "Medindo ruído ambiente e emitindo tom calibrado..."
+                        scope.launch {
+                            val res = audioEngine.runAcousticLoopbackTest()
+                            audioLoopStatus = res.message
+                            runningAudio = false
+                            onRecordResult(
+                                "assisted_audio_loop",
+                                if (res.success) TestStatus.PASS else TestStatus.WARN,
+                                res.message,
+                                "Ruído: %.1f dBFS | Pico: %.1f dBFS | SNR: %.1f dB".format(res.noiseFloorDb, res.signalPeakDb, res.snrDb)
+                            )
+                        }
+                    }
                 },
-                onPass = { onRecordResult("assisted_audio_loop", TestStatus.PASS, "Áudio limpo e sem distorção", "Confirmado pelo operador") },
-                onFail = { onRecordResult("assisted_audio_loop", TestStatus.FAIL, "Falha/chiado no alto-falante ou microfone", "Reprovado pelo operador") }
+                onPass = { onRecordResult("assisted_audio_loop", TestStatus.PASS, "Áudio limpo e microfone validado", audioLoopStatus) },
+                onFail = { onRecordResult("assisted_audio_loop", TestStatus.FAIL, "Falha/chiado no alto-falante ou microfone", audioLoopStatus) }
             )
         }
 

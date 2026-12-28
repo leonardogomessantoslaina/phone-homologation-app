@@ -145,13 +145,28 @@ async function scanAdb() {
     <div class="device-card">
       <div><strong>${d.model}</strong> <span class="pill ${d.state === 'device' ? 'pill-pass' : 'pill-warn'}">${d.state}</span></div>
       <div class="muted">Serial: ${d.serial} • Device: ${d.device}</div>
-      <div style="display:flex;gap:8px;">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
         <button class="btn-primary btn-sm" onclick="inspectAdb('${d.serial}')">Inspecionar ADB</button>
+        <button class="btn-secondary btn-sm" onclick="generateAdbReport('${d.serial}')">Gerar Laudo ADB</button>
         <button class="btn-secondary btn-sm" onclick="installApk('${d.serial}')">Instalar & Abrir APK</button>
       </div>
     </div>
   `).join('');
 }
+
+window.generateAdbReport = async function (serial) {
+  const out = document.getElementById('adb-output');
+  out.classList.remove('hidden');
+  out.textContent = `Gerando laudo auditável via ADB para ${serial}...`;
+  const res = await fetch(`/api/adb/report/${encodeURIComponent(serial)}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ profile: 'infosec', operatorName: 'Estação ADB' })
+  });
+  const data = await res.json();
+  out.textContent = JSON.stringify(data, null, 2);
+  loadReports();
+};
 
 window.inspectAdb = async function (serial) {
   const out = document.getElementById('adb-output');
@@ -190,23 +205,55 @@ async function validateImei() {
   `;
 }
 
-// Profiles
+// Profiles (Editable thresholds)
 async function loadProfiles() {
   const res = await fetch('/api/profiles');
   const profiles = await res.json();
   document.getElementById('profiles-grid').innerHTML = profiles.map((p) => `
-    <div class="card">
+    <div class="card" id="profile-card-${p.id}">
       <h3>${p.title}</h3>
       <p class="muted" style="margin-bottom:12px;">${p.subtitle}</p>
-      <div class="detail-item" style="margin-bottom:6px;">Saúde Bateria mínima: <strong>${p.minBatteryHealthPct}%</strong></div>
-      <div class="detail-item" style="margin-bottom:6px;">Estabilidade Térmica mínima: <strong>${p.minThermalStabilityPct}%</strong></div>
-      <div class="detail-item" style="margin-bottom:6px;">Widevine L1 obrigatório: <strong>${p.requireWidevineL1 ? 'Sim' : 'Não'}</strong></div>
-      <div class="detail-item" style="margin-bottom:6px;">Bootloader bloqueado: <strong>${p.requireLockedBootloader ? 'Obrigatório' : 'Flexível'}</strong></div>
-      <div class="detail-item" style="margin-bottom:6px;">Sem Root/Magisk: <strong>${p.requireNoRoot ? 'Obrigatório' : 'Flexível'}</strong></div>
-      <div class="detail-item">Idade máxima do Patch de Segurança: <strong>${p.maxPatchAgeDays} dias</strong></div>
+      <div class="detail-item" style="margin-bottom:8px;">
+        <label>Saúde Bateria mínima (%)</label>
+        <input type="number" min="50" max="100" id="bat-${p.id}" value="${p.minBatteryHealthPct}" style="width:100%;margin-top:4px;min-width:0;" />
+      </div>
+      <div class="detail-item" style="margin-bottom:8px;">
+        <label>Estabilidade Térmica mínima (%)</label>
+        <input type="number" min="40" max="100" id="therm-${p.id}" value="${p.minThermalStabilityPct}" style="width:100%;margin-top:4px;min-width:0;" />
+      </div>
+      <div class="detail-item" style="margin-bottom:8px;">
+        <label>Idade máxima Patch Segurança (dias)</label>
+        <input type="number" min="30" max="1095" id="patch-${p.id}" value="${p.maxPatchAgeDays}" style="width:100%;margin-top:4px;min-width:0;" />
+      </div>
+      <div class="detail-item" style="margin-bottom:8px;display:flex;flex-direction:column;gap:6px;">
+        <label><input type="checkbox" id="wv-${p.id}" ${p.requireWidevineL1 ? 'checked' : ''} style="min-width:0;width:auto;margin-right:6px;" />Exigir Widevine L1</label>
+        <label><input type="checkbox" id="bl-${p.id}" ${p.requireLockedBootloader ? 'checked' : ''} style="min-width:0;width:auto;margin-right:6px;" />Exigir Bootloader Bloqueado</label>
+        <label><input type="checkbox" id="root-${p.id}" ${p.requireNoRoot ? 'checked' : ''} style="min-width:0;width:auto;margin-right:6px;" />Bloquear Root / Magisk</label>
+      </div>
+      <button class="btn-primary" style="width:100%;margin-top:6px;" onclick="saveProfile('${p.id}')">Salvar Regras</button>
+      <div id="profile-msg-${p.id}" class="muted" style="margin-top:6px;font-size:0.8rem;"></div>
     </div>
   `).join('');
 }
+
+window.saveProfile = async function (id) {
+  const payload = {
+    minBatteryHealthPct: Number(document.getElementById(`bat-${id}`).value),
+    minThermalStabilityPct: Number(document.getElementById(`therm-${id}`).value),
+    maxPatchAgeDays: Number(document.getElementById(`patch-${id}`).value),
+    requireWidevineL1: document.getElementById(`wv-${id}`).checked,
+    requireLockedBootloader: document.getElementById(`bl-${id}`).checked,
+    requireNoRoot: document.getElementById(`root-${id}`).checked
+  };
+  const res = await fetch(`/api/profiles/${encodeURIComponent(id)}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+  const msg = document.getElementById(`profile-msg-${id}`);
+  msg.style.color = res.ok ? 'var(--green)' : 'var(--red)';
+  msg.textContent = res.ok ? 'Regras salvas com sucesso!' : 'Erro ao salvar regras.';
+};
 
 document.getElementById('search-input').addEventListener('input', renderReportsTable);
 document.getElementById('profile-filter').addEventListener('change', renderReportsTable);

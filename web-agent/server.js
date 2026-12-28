@@ -76,6 +76,76 @@ app.post('/api/adb/install/:serial', async (req, res) => {
   }
 });
 
+app.post('/api/adb/report/:serial', async (req, res) => {
+  try {
+    const profileId = req.body?.profile || 'infosec';
+    const profile = storage.getProfiles().find((p) => p.id === profileId) || storage.getProfiles()[0];
+    const data = await adbBridge.inspectDevice(req.params.serial);
+
+    const results = [
+      {
+        id: 'adb_bootloader',
+        name: 'Bootloader & Verified Boot (ADB)',
+        domain: 'Segurança da Informação',
+        mode: 'Automático',
+        status: data.security.flashLocked || data.security.verifiedBootState === 'green' ? 'PASS' : 'FAIL',
+        value: `Locked=${data.security.flashLocked} | VB=${data.security.verifiedBootState}`,
+        details: `vbmeta=${data.security.vbmetaState}`
+      },
+      {
+        id: 'adb_selinux',
+        name: 'SELinux (ADB getenforce)',
+        domain: 'Segurança da Informação',
+        mode: 'Automático',
+        status: String(data.security.selinux).toLowerCase() === 'enforcing' ? 'PASS' : 'FAIL',
+        value: data.security.selinux,
+        details: 'Verificado via shell ADB'
+      },
+      {
+        id: 'adb_encryption',
+        name: 'Criptografia de Armazenamento (ADB)',
+        domain: 'Segurança da Informação',
+        mode: 'Automático',
+        status: String(data.security.encryptionState).toLowerCase() === 'encrypted' ? 'PASS' : 'WARN',
+        value: data.security.encryptionState,
+        details: 'ro.crypto.state'
+      },
+      {
+        id: 'adb_battery',
+        name: 'Bateria & Temperatura (ADB dumpsys)',
+        domain: 'Bateria & Térmico',
+        mode: 'Automático',
+        status: data.battery.temperatureC <= 42 ? 'PASS' : 'WARN',
+        value: `${data.battery.level}% | ${data.battery.temperatureC.toFixed(1)}°C | ${data.battery.voltageMv}mV`,
+        details: `AC=${data.battery.acPowered} | USB=${data.battery.usbPowered}`
+      }
+    ];
+
+    const passCount = results.filter((r) => r.status === 'PASS').length;
+    const score = Math.round((passCount / results.length) * 100);
+    const blockers = results.filter((r) => r.status === 'FAIL').map((r) => `${r.name}: ${r.value}`);
+    const verdict = blockers.length ? 'REPROVADO' : score >= 90 ? 'APROVADO' : 'APROVADO COM RESSALVAS';
+
+    const saved = storage.saveReport({
+      operatorName: req.body?.operatorName || 'Estação ADB',
+      profile: profile.id,
+      profileTitle: profile.title,
+      verdict,
+      overallScore: score,
+      securityScore: score,
+      cosmeticGrade: 'N/A',
+      cosmeticNotes: `Inspeção automatizada via USB/ADB (serial ${req.params.serial})`,
+      device: data.device,
+      benchmarks: { completed: false },
+      blockers,
+      results
+    });
+    res.status(201).json(saved);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // IMEI & Anatel Validator API
 app.get('/api/imei/validate', (req, res) => {
   const imeiResult = validateImeiLuhn(req.query.imei || '');
